@@ -1,0 +1,49 @@
+name: Update Phone Number Metadata
+
+on:
+  schedule:
+    # Run daily at 2 AM UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch: # Allow manual triggering
+
+jobs:
+  update-metadata:
+    name: Update Phone Number Metadata
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Install Go
+        uses: actions/setup-go@v3
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Run buildmetadata
+        run: go run cmd/buildmetadata/main.go
+
+      - name: Check for changes
+        id: git-check
+        run: |
+          git diff --exit-code data/ || echo "changes=true" >> $GITHUB_OUTPUT
+
+      - name: Create Pull Request
+        if: steps.git-check.outputs.changes == 'true'
+        uses: peter-evans/create-pull-request@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: 'chore: update phone number metadata'
+          title: 'chore: update phone number metadata'
+          body: |
+            This PR updates the phone number metadata files with the latest data from the upstream libphonenumber repository.
+            
+            Changes were automatically detected and this PR was created by the daily metadata update workflow.
+            
+            Please review the changes and merge if they look correct.
+          branch: update-metadata
+          delete-branch: true
+          base: main
